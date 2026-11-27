@@ -88,13 +88,13 @@ struct PreflateErrorInternal {
     message: String,
 }
 
-/// Standard error returned by Preflate library
+/// Standard error type returned by the preflate library
 #[derive(Clone)]
 pub struct PreflateError {
     i: Box<PreflateErrorInternal>,
 }
 
-/// don't show internal indirrection in debug output
+// Don't show internal indirection in debug output
 impl std::fmt::Debug for PreflateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.i.fmt(f)
@@ -110,6 +110,15 @@ impl Display for PreflateError {
 }
 
 impl PreflateError {
+    /// Creates a new `PreflateError`
+    ///
+    /// # Example
+    /// ```
+    /// # use preflate_rs::{ExitCode, PreflateError};
+    /// let error = PreflateError::new(ExitCode::OsError, "File not found");
+    /// // Expected output: "OsError: File not found"
+    /// println!("{error}");
+    /// ```
     pub fn new(exit_code: ExitCode, message: impl AsRef<str>) -> PreflateError {
         PreflateError {
             i: Box::new(PreflateErrorInternal {
@@ -119,14 +128,51 @@ impl PreflateError {
         }
     }
 
+    /// Returns the exit code that this error represents
+    ///
+    /// # Example
+    /// ```
+    /// # use preflate_rs::{ExitCode, PreflateError};
+    /// // Create an error manually
+    /// let error = PreflateError::new(ExitCode::GeneralFailure, "example error");
+    /// // Should pass
+    /// assert_eq!(error.exit_code(), ExitCode::GeneralFailure);
+    /// ```
     pub fn exit_code(&self) -> ExitCode {
         self.i.exit_code
     }
 
+    /// Returns the message associated with this error
+    ///
+    /// # Example
+    /// ```
+    /// # use preflate_rs::{ExitCode, PreflateError};
+    /// // Create an error manually
+    /// let error = PreflateError::new(ExitCode::GeneralFailure, "example error");
+    /// // Should pass
+    /// assert_eq!(error.message(), "example error");
+    /// ```
     pub fn message(&self) -> &str {
         &self.i.message
     }
 
+    /// Appends the caller's location to this error's message, as per
+    /// [`Location::caller`](std::panic::Location::caller).
+    ///
+    /// If this function's caller is tracked, then its call location will be used. If that
+    /// function's caller is tracked, then its call location will be used instead, going up
+    /// the stack until the first non-tracked function.
+    ///
+    /// # Example
+    /// ```
+    /// # use preflate_rs::{ExitCode, PreflateError};
+    /// #[track_caller]
+    /// fn my_function() {
+    ///     let mut error = PreflateError::new(ExitCode::GeneralFailure, "example error");
+    ///     error.add_context();
+    ///     println!("{}", error.message());
+    /// }
+    /// ```
     #[cold]
     #[inline(never)]
     #[track_caller]
@@ -197,7 +243,8 @@ impl From<TryFromIntError> for PreflateError {
     }
 }
 
-/// translates std::io::Error into PreflateError
+/// Translates an [`std::io::Error`] into a `PreflateError`,
+/// returning the inner error if its a `PreflateError`
 impl From<std::io::Error> for PreflateError {
     #[track_caller]
     fn from(e: std::io::Error) -> Self {
@@ -214,7 +261,8 @@ impl From<std::io::Error> for PreflateError {
     }
 }
 
-/// translates PreflateError into std::io::Error, which involves putting into a Box and using Other
+/// Translates a `PreflateError` into an [`std::io::Error`] with error code [`Other`](std::io::ErrorKind::Other),
+/// which involves putting it into a [`Box`]
 impl From<PreflateError> for std::io::Error {
     fn from(e: PreflateError) -> Self {
         return std::io::Error::new(std::io::ErrorKind::Other, e);
